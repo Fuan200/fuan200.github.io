@@ -1,4 +1,6 @@
 ---
+import Webring from '@/components/Webring.astro';
+
 const { currentLocale } = Astro;
 
 const mainText = currentLocale === 'en' ? 'Hello Friend NG' : 'Hola Amigo NG';
@@ -59,6 +61,7 @@ const mainText = currentLocale === 'en' ? 'Hello Friend NG' : 'Hola Amigo NG';
                 </svg>
             </a>
         </div>
+        <Webring />
     </div>
 </section>
 

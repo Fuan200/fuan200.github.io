@@ -1,0 +1,231 @@
+---
+import Dice from '@/icons/dice-solid-full.svg';
+
+interface Member {
+    name: string;
+    url: string;
+}
+
+const isEnglish = Astro.currentLocale === 'en';
+const home = 'https://gluch.org.mx/';
+const site = Astro.site?.origin ?? 'https://fuanito.me';
+let members: Member[] = [];
+
+try {
+    const response = await fetch('https://gluch.org.mx/api/members.json', { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) throw new Error('Invalid webring member list');
+    members = data.filter((member): member is Member => {
+        if (typeof member?.name !== 'string' || typeof member?.url !== 'string') return false;
+        try {
+            return new URL(member.url).protocol === 'https:';
+        } catch {
+            return false;
+        }
+    });
+} catch (error) {
+    console.warn('Could not load GLUCH webring members:', error);
+}
+
+const current = members.findIndex((member) => new URL(member.url).origin === site);
+const previous = current >= 0 && members.length > 1 ? members[(current - 1 + members.length) % members.length] : undefined;
+const next = current >= 0 && members.length > 1 ? members[(current + 1) % members.length] : undefined;
+const others = members.filter((member) => new URL(member.url).origin !== site);
+const randomUrl = others[Math.floor(Math.random() * others.length)]?.url ?? home;
+const randomLabel = isEnglish ? 'Random site' : 'Sitio al azar';
+---
+
+<nav class='webring' aria-label='GLUCH Webring'>
+    <div class='ring-links'>
+        {
+            previous && (
+                <a
+                    class='ring-button direction'
+                    href={previous.url}
+                    rel='prev'
+                    aria-label={`${isEnglish ? 'Previous site' : 'Sitio anterior'}: ${previous.name}`}
+                >
+                    <svg viewBox='0 0 24 24' aria-hidden='true'>
+                        <path fill='currentColor' d='M15 4 6 12l9 8z' />
+                    </svg>
+                </a>
+            )
+        }
+        <a class='ring-button ring-home' href={home}>GLUCH Webring</a>
+        {
+            next && (
+                <a
+                    class='ring-button direction'
+                    href={next.url}
+                    rel='next'
+                    aria-label={`${isEnglish ? 'Next site' : 'Sitio siguiente'}: ${next.name}`}
+                >
+                    <svg viewBox='0 0 24 24' aria-hidden='true'>
+                        <path fill='currentColor' d='m9 4 9 8-9 8z' />
+                    </svg>
+                </a>
+            )
+        }
+    </div>
+    <a class='dice' href={randomUrl} data-webring-random={JSON.stringify(others.map(({ url }) => url))} aria-label={randomLabel} title={randomLabel}>
+        <Dice fill='currentColor' aria-hidden='true' />
+    </a>
+</nav>
+
+<script>
+    document.addEventListener(
+        'click',
+        (event) => {
+            const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-webring-random]') : null;
+            if (!link) return;
+            const sites: string[] = JSON.parse(link.dataset.webringRandom ?? '[]');
+            if (sites.length) link.href = sites[Math.floor(Math.random() * sites.length)];
+        },
+        { capture: true },
+    );
+</script>
+
+<style>
+    .webring {
+        --ring-accent: #6666ff;
+        display: grid;
+        justify-items: center;
+        gap: 1rem;
+        margin-top: 3rem;
+        padding: 15px 0;
+    }
+
+    .ring-links {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2rem;
+    }
+
+    .ring-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        min-height: 4rem;
+        padding: 0.5rem 1rem;
+        border: 2px solid rgba(107, 114, 128, 0.3);
+        border-radius: 1rem;
+        background: transparent;
+        color: #9ca3af;
+        font-size: 1rem;
+        line-height: 1.5;
+        text-decoration: none;
+        transition:
+            color 200ms ease,
+            border-color 200ms ease,
+            box-shadow 200ms ease,
+            transform 200ms ease;
+    }
+
+    .direction {
+        width: 4rem;
+        padding: 0;
+        flex-shrink: 0;
+    }
+
+    .direction svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .ring-button:hover,
+    .ring-button:focus-visible {
+        border-color: var(--ring-accent);
+        color: #fff;
+        box-shadow: 0 8px 25px rgba(93, 93, 232, 0.2);
+        transform: translateY(-2px);
+    }
+
+    .ring-home {
+        border-color: var(--ring-accent);
+        color: var(--ring-accent);
+        text-shadow: 0 0 12px color-mix(in srgb, var(--ring-accent) 40%, transparent);
+        animation: ring-glow 2.4s ease-in-out infinite;
+    }
+
+    .dice {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        color: var(--ring-accent);
+        transition:
+            transform 200ms ease,
+            filter 200ms ease;
+    }
+
+    .dice :global(svg) {
+        width: 32px;
+        height: 32px;
+        animation: dice-roll 3s ease-in-out infinite;
+    }
+
+    .dice:hover,
+    .dice:focus-visible {
+        transform: scale(1.2);
+        filter: drop-shadow(0 0 6px var(--ring-accent));
+    }
+
+    a:focus-visible {
+        outline: 2px solid var(--ring-accent);
+        outline-offset: 4px;
+    }
+
+    @keyframes ring-glow {
+        50% {
+            box-shadow: 0 0 10px var(--ring-accent);
+        }
+    }
+
+    @keyframes dice-roll {
+        0% {
+            transform: rotate(0) scale(1);
+        }
+        35% {
+            transform: rotate(360deg) scale(1.2);
+        }
+        50%,
+        100% {
+            transform: rotate(360deg) scale(1);
+        }
+    }
+
+    @media (max-width: 768px) {
+        .ring-links {
+            gap: 1.5rem;
+        }
+        .ring-button {
+            min-height: 2.5rem;
+        }
+        .direction {
+            width: 2.5rem;
+        }
+    }
+
+    @media (max-width: 400px) {
+        .ring-links {
+            gap: 0.75rem;
+        }
+        .ring-home {
+            padding-inline: 0.65rem;
+            font-size: 0.875rem;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ring-button,
+        .dice,
+        .dice :global(svg) {
+            animation: none;
+            transition: none;
+        }
+    }
+</style>
